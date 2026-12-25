@@ -32,6 +32,7 @@ export type Database = {
           stage: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           categories?: string[]
           country?: string | null
@@ -81,6 +82,7 @@ export type Database = {
           updated_at: string
           website: string | null
         }
+        ComputedFields: never
         Insert: {
           contact_email?: string | null
           country?: string | null
@@ -118,6 +120,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           campaign_id: string
           created_at?: string
@@ -172,6 +175,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           approval?: string
           brand_id?: string | null
@@ -230,6 +234,7 @@ export type Database = {
           updated_at: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           brand_id?: string | null
           campaign_id?: string | null
@@ -304,6 +309,7 @@ export type Database = {
           updated_at: string
           views: number
         }
+        ComputedFields: never
         Insert: {
           approval?: string
           asset_url?: string | null
@@ -372,6 +378,7 @@ export type Database = {
           updated_at: string
           workspace_key: string
         }
+        ComputedFields: never
         Insert: {
           attempts?: number
           channel: string
@@ -421,6 +428,7 @@ export type Database = {
           updated_at: string
           verification: string
         }
+        ComputedFields: never
         Insert: {
           categories?: string[]
           commission?: number
@@ -481,6 +489,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           created_at?: string
@@ -531,6 +540,7 @@ export type Database = {
           updated_at: string
           value: number
         }
+        ComputedFields: never
         Insert: {
           awarded_at?: string
           created_at?: string
@@ -581,6 +591,7 @@ export type Database = {
           updated_at: string
           verification: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           engagement_rate?: number
@@ -632,6 +643,7 @@ export type Database = {
           submitted_at: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           decision?: string
@@ -684,6 +696,7 @@ export type Database = {
           status: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           amount?: number
           category?: string
