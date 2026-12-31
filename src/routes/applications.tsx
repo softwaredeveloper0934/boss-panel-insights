@@ -36,6 +36,7 @@ import { StickyBulkBar } from "@/components/influencer/sticky-bulk-bar";
 import { useBulkDialogs } from "@/components/influencer/bulk-dialogs";
 import { DndBoard, type BoardColumn } from "@/components/enterprise/dnd-board";
 import { runOptimistic } from "@/lib/optimistic";
+import { ApplicantFitPanel } from "@/components/influencer/applicant-fit-panel";
 
 const wall = WALL_BY_SLUG["applications"];
 
@@ -75,6 +76,7 @@ const SECTIONS = [
   "Agreement",
   "Audit Timeline",
   "Risk Assessment",
+  "AI Match",
 ];
 
 function ApplicationsPage() {
@@ -134,6 +136,7 @@ function ApplicationsPage() {
           {active === 9 && <AgreementView />}
           {active === 10 && <TimelineView />}
           {active === 11 && <RiskAssessmentView />}
+          {active === 12 && <ApplicantFitPanel applicants={api.rows} />}
         </main>
         <RightPanel wall={wall} />
       </div>

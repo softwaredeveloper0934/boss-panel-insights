@@ -752,7 +752,15 @@ export function EmptySurface({
 
 /* ------------------------------- Right panel ------------------------------ */
 
-export function RightPanel({ wall, loading = false }: { wall: WallConfig; loading?: boolean }) {
+export function RightPanel({
+  wall,
+  loading = false,
+  onPrimaryAction,
+}: {
+  wall: WallConfig;
+  loading?: boolean;
+  onPrimaryAction?: () => void;
+}) {
   const notify = useConnectToast(wall.shortTitle ?? wall.title);
   const actions = useMemo(
     () =>
@@ -769,7 +777,7 @@ export function RightPanel({ wall, loading = false }: { wall: WallConfig; loadin
               <li key={a}>
                 <button
                   type="button"
-                  onClick={() => notify(a)}
+                  onClick={() => (a === wall.primaryAction && onPrimaryAction ? onPrimaryAction() : notify(a))}
                   className="w-full py-2 flex items-center justify-between gap-2 text-muted-foreground hover:text-foreground transition-colors cursor-pointer text-left"
                 >
                   <span className="truncate">{a}</span>

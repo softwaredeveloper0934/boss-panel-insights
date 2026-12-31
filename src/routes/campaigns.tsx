@@ -156,7 +156,7 @@ function CampaignsPage() {
           )}
         </main>
 
-        <RightPanel wall={wall} />
+        <RightPanel wall={wall} onPrimaryAction={() => setCreateOpen(true)} />
       </div>
 
       <CreateCampaignDialog open={createOpen} onOpenChange={setCreateOpen} onCreate={api.create} />

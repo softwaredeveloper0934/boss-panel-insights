@@ -19,54 +19,16 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { EmptySurface } from "@/components/influencer/wall-page";
+import { Button } from "@/components/ui/button";
+import { useRecords, type AnyRow } from "@/lib/use-records";
+import { downloadBlob, exportRecords, toCsv } from "@/lib/export-file";
+import { buildReportRows, formatReportValue, REPORT_FIELDS, REPORT_SOURCES, REPORT_TEMPLATES, type ReportSource } from "@/lib/report-data";
 
 /* ------------------------------- Field catalog -------------------------------
    Schema definitions only (field names the backend will expose). These are not
    records or sample data — no values, no rows, no users. */
 
 type FieldKind = "metric" | "dimension";
-
-type Field = { id: string; label: string; kind: FieldKind; group: string };
-
-const CATALOG: Field[] = [
-  // Metrics
-  { id: "reach", label: "Reach", kind: "metric", group: "Performance" },
-  { id: "impressions", label: "Impressions", kind: "metric", group: "Performance" },
-  { id: "engagement", label: "Engagement", kind: "metric", group: "Performance" },
-  { id: "engagement_rate", label: "Engagement rate", kind: "metric", group: "Performance" },
-  { id: "clicks", label: "Clicks", kind: "metric", group: "Performance" },
-  { id: "leads", label: "Leads", kind: "metric", group: "Conversion" },
-  { id: "sales", label: "Sales", kind: "metric", group: "Conversion" },
-  { id: "revenue", label: "Revenue", kind: "metric", group: "Revenue" },
-  { id: "commission", label: "Commission", kind: "metric", group: "Revenue" },
-  { id: "payouts_pending", label: "Pending payouts", kind: "metric", group: "Revenue" },
-  { id: "payouts_paid", label: "Paid payouts", kind: "metric", group: "Revenue" },
-  { id: "followers_growth", label: "Follower growth", kind: "metric", group: "Growth" },
-  // Dimensions
-  { id: "influencer", label: "Influencer", kind: "dimension", group: "Entities" },
-  { id: "campaign", label: "Campaign", kind: "dimension", group: "Entities" },
-  { id: "brand", label: "Brand", kind: "dimension", group: "Entities" },
-  { id: "platform", label: "Platform", kind: "dimension", group: "Channel" },
-  { id: "content_type", label: "Content type", kind: "dimension", group: "Channel" },
-  { id: "country", label: "Country", kind: "dimension", group: "Audience" },
-  { id: "language", label: "Language", kind: "dimension", group: "Audience" },
-  { id: "device", label: "Device", kind: "dimension", group: "Audience" },
-  { id: "age_band", label: "Age band", kind: "dimension", group: "Audience" },
-  { id: "date", label: "Date", kind: "dimension", group: "Time" },
-  { id: "week", label: "Week", kind: "dimension", group: "Time" },
-  { id: "month", label: "Month", kind: "dimension", group: "Time" },
-  { id: "status", label: "Status", kind: "dimension", group: "Lifecycle" },
-  { id: "verification", label: "Verification", kind: "dimension", group: "Lifecycle" },
-];
-
-const TEMPLATES = [
-  { key: "performance", label: "Performance report", metrics: ["reach", "impressions", "engagement"], dimensions: ["campaign", "platform"] },
-  { key: "campaign", label: "Campaign report", metrics: ["impressions", "clicks", "sales"], dimensions: ["campaign", "month"] },
-  { key: "revenue", label: "Revenue report", metrics: ["revenue", "commission"], dimensions: ["brand", "month"] },
-  { key: "commission", label: "Commission report", metrics: ["commission", "payouts_pending", "payouts_paid"], dimensions: ["influencer"] },
-  { key: "audience", label: "Audience report", metrics: ["reach", "engagement_rate"], dimensions: ["country", "device", "age_band"] },
-  { key: "growth", label: "Growth report", metrics: ["followers_growth"], dimensions: ["platform", "week"] },
-] as const;
 
 const VISUALS = [
   { key: "table", label: "Table", icon: Columns3 },
@@ -76,9 +38,16 @@ const VISUALS = [
 
 type Visual = (typeof VISUALS)[number]["key"];
 
-const byId = (id: string) => CATALOG.find((f) => f.id === id);
+const byId = (id: string) => REPORT_FIELDS.find((f) => f.id === id);
+
+const makeExportColumns = (dimensions: string[], metrics: string[]) =>
+  [...dimensions, ...metrics].map((id) => ({ key: id, header: byId(id)?.label ?? id }));
 
 export function ReportsBuilder() {
+  const campaigns = useRecords("campaigns");
+  const applications = useRecords("applications");
+  const payouts = useRecords("payouts");
+  const [source, setSource] = useState<ReportSource>("campaigns");
   const [metrics, setMetrics] = useState<string[]>([]);
   const [dimensions, setDimensions] = useState<string[]>([]);
   const [visual, setVisual] = useState<Visual>("table");
@@ -89,16 +58,29 @@ export function ReportsBuilder() {
   const [saveOpen, setSaveOpen] = useState(false);
   const [dragOver, setDragOver] = useState<FieldKind | null>(null);
 
+  const records: Record<ReportSource, AnyRow[]> = {
+    campaigns: campaigns.rows,
+    applications: applications.rows,
+    payouts: payouts.rows,
+  };
+  const loading = campaigns.loading || applications.loading || payouts.loading;
+  const catalog = REPORT_FIELDS.filter((field) => field.source === source);
+  const templates = REPORT_TEMPLATES.filter((template) => template.source === source);
+  const results = useMemo(
+    () => buildReportRows(source, records[source], dimensions, metrics),
+    [source, campaigns.rows, applications.rows, payouts.rows, dimensions, metrics],
+  );
+
   const groups = useMemo(() => {
     const q = search.trim().toLowerCase();
-    const list = q ? CATALOG.filter((f) => f.label.toLowerCase().includes(q)) : CATALOG;
+    const list = q ? catalog.filter((f) => f.label.toLowerCase().includes(q)) : catalog;
     const map = new Map<string, Field[]>();
     for (const f of list) {
       const key = `${f.kind === "metric" ? "Metrics" : "Dimensions"} · ${f.group}`;
       map.set(key, [...(map.get(key) ?? []), f]);
     }
     return [...map.entries()];
-  }, [search]);
+  }, [search, catalog]);
 
   const add = (id: string) => {
     const f = byId(id);
@@ -152,6 +134,12 @@ export function ReportsBuilder() {
   };
 
   const canRun = metrics.length > 0 && dimensions.length > 0;
+  const changeSource = (next: ReportSource) => {
+    setSource(next);
+    setMetrics([]);
+    setDimensions([]);
+    setRan(false);
+  };
 
   return (
     <div className="grid gap-4 lg:grid-cols-[240px_1fr] min-w-0">
@@ -212,8 +200,19 @@ export function ReportsBuilder() {
       <section className="space-y-3 min-w-0">
         {/* Templates + toolbar */}
         <div className="rounded-md border border-border bg-surface p-2 flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2 px-1 text-[11px] text-muted-foreground">
+            Source
+            <select
+              aria-label="Report data source"
+              value={source}
+              onChange={(event) => changeSource(event.target.value as ReportSource)}
+              className="h-8 rounded-md border border-border bg-background px-2 text-[12px] text-foreground outline-none focus:border-ring"
+            >
+              {REPORT_SOURCES.map((item) => <option key={item.id} value={item.id}>{item.label}</option>)}
+            </select>
+          </label>
           <span className="text-[11px] text-muted-foreground pl-1">Templates</span>
-          {TEMPLATES.map((t) => (
+          {templates.map((t) => (
             <button
               key={t.key}
               onClick={() => applyTemplate(t)}
@@ -246,7 +245,7 @@ export function ReportsBuilder() {
           <button
             onClick={() => {
               setRan(true);
-              toast.message("Preview requested — awaiting data source");
+              toast.message(`${results.length.toLocaleString()} grouped row${results.length === 1 ? "" : "s"} generated from saved ${source} records`);
             }}
             disabled={!canRun}
             className="h-8 px-3 rounded-md bg-primary text-primary-foreground text-[12px] inline-flex items-center gap-1.5 disabled:opacity-50 disabled:cursor-not-allowed"
@@ -331,7 +330,9 @@ export function ReportsBuilder() {
             </div>
           </div>
 
-          {!canRun ? (
+          {loading ? (
+            <EmptySurface title="Loading saved records" description={`Reading campaign, application and payout records from the database.`} />
+          ) : !canRun ? (
             <EmptySurface
               title="Compose a report to preview it"
               description="Drag at least one dimension and one metric into the canvas above. Templates give you a starting composition you can refine."
@@ -358,11 +359,20 @@ export function ReportsBuilder() {
                     ))}
                   </tr>
                 </thead>
+                <tbody>
+                  {results.map((row, index) => (
+                    <tr key={`${index}-${JSON.stringify(row)}`} className="border-b border-border last:border-b-0 hover:bg-muted/30">
+                      {dimensions.map((id) => <td key={id} className="px-4 py-2.5 text-foreground">{formatReportValue(id, row[id] ?? "—")}</td>)}
+                      {metrics.map((id) => <td key={id} className="px-4 py-2.5 text-right tabular-nums text-foreground">{formatReportValue(id, row[id] ?? 0)}</td>)}
+                    </tr>
+                  ))}
+                </tbody>
               </table>
-              <EmptySurface
-                title="No results for this composition"
-                description="Column layout is confirmed. Rows appear once the reporting data source is connected."
-              />
+              {results.length === 0 ? (
+                <EmptySurface title={`No ${source} records match this report`} description="Add saved records or choose a different grouping to generate a report." />
+              ) : (
+                <div className="border-t border-border px-4 py-2 text-[11px] text-muted-foreground">{results.length.toLocaleString()} grouped row{results.length === 1 ? "" : "s"} · {records[source].length.toLocaleString()} saved record{records[source].length === 1 ? "" : "s"} · live database data</div>
+              )}
             </div>
           )}
         </div>
@@ -400,8 +410,21 @@ export function ReportsBuilder() {
                 <button
                   key={f.key}
                   onClick={() => {
+                    const columns = makeExportColumns(dimensions, metrics);
+                    const rows = results;
+                    if (f.key === "csv") {
+                      downloadBlob(new Blob([toCsv(columns, rows)], { type: "text/csv;charset=utf-8" }), `influencer-${source}-report.csv`);
+                    } else {
+                      exportRecords({
+                        format: f.key,
+                        baseName: `influencer-${source}-report`,
+                        title: `${REPORT_SOURCES.find((item) => item.id === source)?.label ?? "Saved data"} report`,
+                        columns,
+                        rows,
+                      });
+                    }
                     setExportOpen(false);
-                    toast.message(`${f.label} export queued`);
+                    toast.success(`${f.label} report downloaded`);
                   }}
                   className="h-9 px-3 rounded-md border border-border bg-background hover:bg-muted text-[12.5px] inline-flex items-center gap-2"
                 >
